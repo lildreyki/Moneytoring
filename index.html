@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Moneytoring — Fatura de Agosto</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --bg:#14161b;
+    --surface:#1c1f26;
+    --surface-2:#23262e;
+    --border:#2b303a;
+    --ink:#edebe4;
+    --ink-dim:#9298a3;
+    --ink-faint:#5b606c;
+    --gold:#cfa227;
+    --green:#3fb68b;
+    --red:#e2574c;
+    --nubank:#9b1fe0;
+    --inter:#ff7a1a;
+    --santander:#ec2224;
+    --bradesco:#e0457a;
+    --mpago:#00b1ea;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'IBM Plex Sans', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(155,31,224,0.10), transparent),
+      radial-gradient(ellipse 900px 600px at 100% 0%, rgba(255,122,26,0.08), transparent),
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    padding:28px 20px 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end; gap:24px;
+    border-bottom:1px dashed var(--border);
+    padding-bottom:22px; margin-bottom:26px; flex-wrap:wrap;
+  }
+  .invoice-icon{
+    width:46px; height:46px; flex-shrink:0; border-radius:12px;
+    background:linear-gradient(145deg, rgba(207,162,39,.18), rgba(207,162,39,.05));
+    border:1px solid rgba(207,162,39,.35);
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px; margin-top:2px;
+  }
+  .brand-eyebrow{
+    font-family:var(--font-mono); font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--gold); margin-bottom:6px; display:flex; align-items:center; gap:8px;
+  }
+  .brand-eyebrow::before{content:"●"; color:var(--green); font-size:9px;}
+  h1{
+    font-family:var(--font-display); font-weight:700; font-size:34px; margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  header p.sub{margin:0; color:var(--ink-dim); font-size:14px;}
+  .total-block{text-align:right;}
+  .total-label{font-family:var(--font-mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-dim); margin-bottom:4px;}
+  .total-value{font-family:var(--font-mono); font-weight:700; font-size:40px; color:var(--gold); line-height:1;}
+  .total-value span{font-size:20px; opacity:.6; margin-right:4px;}
+
+  /* ---------- KPI ROW ---------- */
+  .kpi-row{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:28px;
+  }
+  .kpi{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:16px 18px; position:relative; overflow:hidden;
+  }
+  .kpi::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--kpi-accent, var(--gold));}
+  .kpi-label{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-dim); margin-bottom:8px; font-family:var(--font-mono);}
+  .kpi-value{font-family:var(--font-mono); font-size:22px; font-weight:700;}
+  .kpi-note{font-size:12px; color:var(--ink-faint); margin-top:4px;}
+
+  /* ---------- FILTER CHIPS ---------- */
+  .filters{
+    display:flex; gap:22px; flex-wrap:wrap; align-items:center; margin-bottom:26px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 18px;
+  }
+  .filter-group{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .filter-group .fg-label{font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-dim); margin-right:2px;}
+  .chip{
+    font-family:var(--font-body); font-size:13px; padding:6px 13px; border-radius:20px;
+    border:1px solid var(--border); background:var(--surface-2); color:var(--ink-dim);
+    cursor:pointer; transition:all .15s ease; display:flex; align-items:center; gap:6px;
+  }
+  .chip .dot{width:8px; height:8px; border-radius:50%; background:var(--chip-color, var(--ink-faint)); display:inline-block;}
+  .chip:hover{border-color:var(--ink-faint); color:var(--ink);}
+  .chip.active{background:var(--chip-color, var(--gold)); color:#14161b; border-color:var(--chip-color, var(--gold)); font-weight:600;}
+  .search-box{margin-left:auto; position:relative;}
+  .search-box input{
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px; color:var(--ink);
+    padding:8px 12px 8px 30px; font-family:var(--font-body); font-size:13px; width:200px; outline:none;
+  }
+  .search-box input:focus{border-color:var(--gold);}
+  .search-box::before{content:"⌕"; position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--ink-faint); font-size:14px;}
+
+  /* ---------- SECTION HEADERS ---------- */
+  .section-title{
+    font-family:var(--font-display); font-weight:600; font-size:16px; margin:0 0 14px;
+    display:flex; align-items:center; gap:10px; color:var(--ink);
+  }
+  .section-title .idx{font-family:var(--font-mono); color:var(--ink-faint); font-size:13px;}
+
+  /* ---------- GRID PANELS ---------- */
+  .grid-2{display:grid; grid-template-columns:1.1fr .9fr; gap:16px; margin-bottom:26px;}
+  .panel{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px;}
+  .chart-box{position:relative; height:260px;}
+
+  /* ---------- Custom bank bar chart (SVG, no external lib) ---------- */
+  .svg-bar-chart{width:100%; height:100%;}
+  .svg-bar-label{font-family:var(--font-mono); font-size:10px; fill:var(--ink-dim);}
+  .svg-bar-value{font-family:var(--font-mono); font-size:10.5px; fill:var(--ink); font-weight:600;}
+
+  /* ---------- Custom person donut chart (CSS conic-gradient, no external lib) ---------- */
+  .donut-wrap{display:flex; align-items:center; gap:22px; height:100%; justify-content:center;}
+  .donut{width:150px; height:150px; border-radius:50%; position:relative; flex-shrink:0;}
+  .donut::after{
+    content:""; position:absolute; inset:22px; border-radius:50%; background:var(--surface);
+  }
+  .donut-center{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; z-index:1;}
+  .donut-center .dc-label{font-family:var(--font-mono); font-size:9px; color:var(--ink-faint); text-transform:uppercase;}
+  .donut-center .dc-value{font-family:var(--font-mono); font-size:15px; font-weight:700; color:var(--ink);}
+  .donut-legend{display:flex; flex-direction:column; gap:9px;}
+  .donut-legend-item{display:flex; align-items:center; gap:8px; font-size:12.5px;}
+  .donut-legend-item .sw{width:10px; height:10px; border-radius:3px; flex-shrink:0;}
+  .donut-legend-item .lg-val{font-family:var(--font-mono); color:var(--ink-dim); margin-left:4px;}
+  .chart-empty{color:var(--ink-faint); font-size:13px; display:flex; align-items:center; justify-content:center; height:100%;}
+
+  /* ---------- Upload status banner ---------- */
+  #uploadStatus.ok, #uploadStatusEmpty.ok{background:rgba(63,182,139,.12); color:var(--green); border:1px solid rgba(63,182,139,.3);}
+  #uploadStatus.err, #uploadStatusEmpty.err{background:rgba(226,87,76,.12); color:var(--red); border:1px solid rgba(226,87,76,.3);}
+
+  /* ---------- Empty state ---------- */
+  .empty-state{
+    text-align:center; padding:64px 24px; border:1px dashed var(--border); border-radius:14px;
+    background:var(--surface); margin-bottom:10px;
+  }
+  .empty-state-icon{font-size:42px; margin-bottom:14px; opacity:.8;}
+  .empty-state h2{font-family:var(--font-display); font-size:20px; margin:0 0 8px; color:var(--ink);}
+  .empty-state p{color:var(--ink-dim); font-size:14px; max-width:420px; margin:0 auto 20px;}
+  .empty-state-hint{font-size:12px !important; color:var(--ink-faint) !important; margin-top:18px !important;}
+  .empty-state-hint code{background:var(--surface-2); padding:1px 6px; border-radius:4px; font-family:var(--font-mono);}
+  .upload-cta{
+    display:inline-flex; align-items:center; gap:8px; font-family:var(--font-body); font-weight:600; font-size:14px;
+    padding:12px 24px; border-radius:10px; border:1px solid var(--gold); background:var(--gold); color:#14161b;
+    cursor:pointer; transition:all .15s ease;
+  }
+  .upload-cta:hover{background:#e0bb46; border-color:#e0bb46;}
+
+  /* ---------- TIMELINE (vencimentos) ---------- */
+  .timeline{display:flex; align-items:center; gap:0; margin-top:10px; padding:10px 0 4px;}
+  .tl-node{flex:1; position:relative; text-align:center;}
+  .tl-line{position:absolute; top:9px; left:50%; width:100%; height:2px; background:var(--border); z-index:0;}
+  .tl-node:last-child .tl-line{display:none;}
+  .tl-dot{width:18px; height:18px; border-radius:50%; background:var(--surface-2); border:2px solid var(--gold); margin:0 auto 10px; position:relative; z-index:1;}
+  .tl-date{font-family:var(--font-mono); font-weight:700; font-size:14px;}
+  .tl-banks{font-size:11px; color:var(--ink-dim); margin:4px 0 6px;}
+  .tl-amount{font-family:var(--font-mono); color:var(--gold); font-weight:600; font-size:15px;}
+
+  /* ---------- BANK RECEIPT STRIPS ---------- */
+  .receipts{display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:26px;}
+  .receipt{
+    background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--bank-color);
+    border-radius:6px; padding:14px 14px 12px; position:relative;
+  }
+  .receipt::after{
+    content:""; position:absolute; bottom:-6px; left:10px; right:10px; height:6px;
+    background:repeating-linear-gradient(90deg, transparent, transparent 5px, var(--bg) 5px, var(--bg) 10px);
+    -webkit-mask:radial-gradient(circle 3px at 5px 0, transparent 3px, black 3.5px);
+    mask:radial-gradient(circle 3px at 5px 0, transparent 3px, black 3.5px);
+  }
+  .receipt-bank{font-family:var(--font-display); font-weight:600; font-size:13.5px; color:var(--bank-color); margin-bottom:2px;}
+  .receipt-due{font-size:11px; color:var(--ink-faint); font-family:var(--font-mono); margin-bottom:10px;}
+  .receipt-total{font-family:var(--font-mono); font-size:19px; font-weight:700;}
+  .receipt-count{font-size:11px; color:var(--ink-dim); margin-top:2px;}
+
+  /* ---------- TOP DESC BARS ---------- */
+  .bar-row{display:flex; align-items:center; gap:10px; margin-bottom:9px;}
+  .bar-label{width:120px; font-size:12.5px; color:var(--ink-dim); flex-shrink:0; text-align:right;}
+  .bar-track{flex:1; background:var(--surface-2); border-radius:4px; height:16px; overflow:hidden; position:relative;}
+  .bar-fill{height:100%; background:linear-gradient(90deg, var(--gold), #e8c968); border-radius:4px;}
+  .bar-value{width:66px; font-family:var(--font-mono); font-size:12.5px; text-align:right; flex-shrink:0;}
+
+  /* ---------- INSTALLMENTS ---------- */
+  .installment-list{display:flex; flex-direction:column; gap:8px;}
+  .inst-item{
+    display:grid; grid-template-columns:auto 1fr auto auto; gap:14px; align-items:center;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:10px 14px;
+  }
+  .inst-badge{
+    font-family:var(--font-mono); font-size:11px; font-weight:700; padding:3px 8px; border-radius:5px;
+    background:rgba(226,87,76,.15); color:var(--red); white-space:nowrap;
+  }
+  .inst-desc{font-size:13.5px;}
+  .inst-desc .who{color:var(--ink-faint); font-size:11.5px; display:block; margin-top:1px;}
+  .inst-remaining{font-size:12px; color:var(--ink-dim); text-align:right; font-family:var(--font-mono);}
+  .inst-future{font-family:var(--font-mono); font-weight:600; color:var(--red); text-align:right; white-space:nowrap;}
+
+  /* ---------- TABLE ---------- */
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  thead th{
+    text-align:left; font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--ink-faint); padding:0 12px 10px; border-bottom:1px solid var(--border); cursor:pointer; user-select:none;
+  }
+  thead th:hover{color:var(--ink-dim);}
+  thead th.sorted{color:var(--gold);}
+  tbody td{padding:9px 12px; border-bottom:1px solid var(--border);}
+  tbody tr:hover{background:var(--surface-2);}
+  .bank-tag{display:flex; align-items:center; gap:7px; font-size:12.5px;}
+  .bank-tag .dot{width:8px; height:8px; border-radius:50%; background:var(--tag-color);}
+  .price-cell{font-family:var(--font-mono); text-align:right; font-weight:600;}
+  .tag-chip{
+    font-family:var(--font-mono); font-size:10.5px; padding:2px 7px; border-radius:4px;
+    display:inline-block;
+  }
+  .tag-avista{color:var(--ink-faint);}
+  .tag-parcelado{background:rgba(207,162,39,.15); color:var(--gold);}
+  .tag-recorrente{background:rgba(63,182,139,.15); color:var(--green);}
+  .empty-row td{text-align:center; color:var(--ink-faint); padding:30px; font-style:italic;}
+
+  footer{margin-top:30px; text-align:center; color:var(--ink-faint); font-size:11.5px; font-family:var(--font-mono);}
+
+  .pdf-btn{
+    font-family:var(--font-body); font-size:13px; font-weight:600; padding:8px 16px; border-radius:8px;
+    border:1px solid var(--gold); background:transparent; color:var(--gold); cursor:pointer;
+    transition:all .15s ease; white-space:nowrap;
+  }
+  .pdf-btn:hover{background:var(--gold); color:#14161b;}
+
+  /* ---------- PDF report styling reference (used only for jsPDF layout constants in JS) ---------- */
+    .kpi-row{grid-template-columns:repeat(2,1fr);}
+    .grid-2{grid-template-columns:1fr;}
+    .receipts{grid-template-columns:repeat(2,1fr);}
+    .search-box{margin-left:0; width:100%;}
+    .search-box input{width:100%;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div style="display:flex; align-items:flex-start; gap:14px;">
+      <div class="invoice-icon" title="Gestão de faturas">🧾</div>
+      <div>
+        <div class="brand-eyebrow">Moneytoring · consolidado de faturas</div>
+        <h1 id="mainTitle">Nenhuma planilha carregada</h1>
+        <p class="sub" id="mainSub">Envie o arquivo .xlsx para começar a consulta.</p>
+      </div>
+    </div>
+    <div class="total-block">
+      <div class="total-label">Total do mês</div>
+      <div class="total-value" id="grandTotal"><span>R$</span>—</div>
+    </div>
+  </header>
+
+  <div id="emptyState" class="empty-state">
+    <div class="empty-state-icon">📂</div>
+    <h2>Sem dados carregados</h2>
+    <p>A consulta só fica disponível depois que você envia a planilha .xlsx com os gastos do mês.</p>
+    <label class="upload-cta" for="xlsxInputEmpty">
+      📎 Enviar planilha (.xlsx)
+      <input type="file" id="xlsxInputEmpty" accept=".xlsx" style="display:none;">
+    </label>
+    <p class="empty-state-hint">Abas com nomes de banco são lidas normalmente; abas como <code>@</code> ou <code>#</code> são ignoradas.</p>
+  </div>
+  <div id="uploadStatusEmpty" style="display:none; margin:16px auto 0; max-width:520px; font-family:var(--font-mono); font-size:12px; padding:8px 14px; border-radius:8px; text-align:center;"></div>
+
+  <div id="mainContent" style="display:none;">
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <div class="filters">
+      <div class="filter-group" id="bankFilterGroup">
+        <span class="fg-label">Banco</span>
+      </div>
+      <div class="filter-group" id="personFilterGroup">
+        <span class="fg-label">Pessoa</span>
+      </div>
+      <div class="search-box"><input type="text" id="searchInput" placeholder="buscar descrição..."></div>
+      <label class="pdf-btn" id="uploadBtn" style="cursor:pointer;">
+        📎 Atualizar planilha (.xlsx)
+        <input type="file" id="xlsxInput" accept=".xlsx" style="display:none;">
+      </label>
+      <button class="pdf-btn" id="pdfBtn">⬇ Baixar PDF</button>
+    </div>
+    <div id="uploadStatus" style="display:none; margin:-14px 0 20px; font-family:var(--font-mono); font-size:12px; padding:8px 14px; border-radius:8px;"></div>
+
+    <div class="receipts" id="receiptsRow"></div>
+
+    <div class="panel" style="margin-bottom:26px;">
+      <div class="section-title"><span class="idx">01</span> Cronograma de vencimentos</div>
+      <div class="timeline" id="timelineRow"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="section-title"><span class="idx">02</span> Gasto por banco</div>
+        <div class="chart-box" id="bankChartBox"></div>
+      </div>
+      <div class="panel">
+        <div class="section-title"><span class="idx">03</span> Gasto por pessoa</div>
+        <div class="chart-box" id="personChartBox"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="section-title"><span class="idx">04</span> Maiores gastos por descrição</div>
+        <div id="topDescBox"></div>
+      </div>
+      <div class="panel">
+        <div class="section-title"><span class="idx">05</span> Parcelas em aberto <span style="font-size:11px;color:var(--ink-faint);font-weight:400;font-family:var(--font-mono)">(compromisso em meses futuros)</span></div>
+        <div class="installment-list" id="installmentBox"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section-title"><span class="idx">06</span> Todas as transações</div>
+      <table>
+        <thead>
+          <tr>
+            <th data-key="bank">Banco</th>
+            <th data-key="by">Por</th>
+            <th data-key="description">Descrição</th>
+            <th data-key="installments">Tipo</th>
+            <th data-key="price" style="text-align:right">Valor</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>gerado a partir dos extratos enviados · valores em reais (R$)</footer>
+</div>
+
+<script>
+const EMBEDDED_DATA = {};
+
+const DEFAULT_PALETTE = ['#9b1fe0','#ff7a1a','#ec2224','#00b1ea','#e0457a','#14b8a6','#cfa227','#3fb68b','#6d8cff','#f472b6'];
+let BANK_COLORS = {
+  "Nubank":"#9b1fe0", "Inter":"#ff7a1a", "Santander":"#ec2224",
+  "Mercado Pago":"#00b1ea", "Bradesco":"#e0457a", "Midway":"#14b8a6"
+};
+
+function colorForBank(b, idx){
+  if(BANK_COLORS[b]) return BANK_COLORS[b];
+  return DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
+}
+
+let RAW = {};
+let TX = [];
+let banks = [];
+let people = [];
+const state = {bank:'all', person:'all', search:''};
+
+function fmt(v){
+  return v.toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function instInfo(inst){
+  if(!inst) return {type:'avista'};
+  if(inst==='*') return {type:'recorrente'};
+  const m = String(inst).match(/^(\d+)\/(\d+)$/);
+  if(m){
+    const cur=+m[1], tot=+m[2];
+    return {type:'parcelado', current:cur, total:tot, remaining: Math.max(tot-cur,0)};
+  }
+  return {type:'outro'};
+}
+
+// Build TX/banks/people from whatever is currently in RAW, and assign a color to any bank without one
+function rebuildFromRaw(){
+  TX = [];
+  for (const bank in RAW){
+    RAW[bank].entries.forEach(e=>{
+      if(e.price===null || e.price===undefined) return; // skip incomplete rows (no value)
+      TX.push({bank, due_date: RAW[bank].due_date, by:e.by||'', description:e.description||'',
+               installments:e.installments||'', price:e.price});
+    });
+  }
+  banks = Object.keys(RAW);
+  banks.forEach((b,i)=>{ if(!BANK_COLORS[b]) BANK_COLORS[b] = DEFAULT_PALETTE[i % DEFAULT_PALETTE.length]; });
+  people = [...new Set(TX.map(t=>t.by).filter(Boolean))].sort();
+}
+
+// ---- Build (or rebuild) filter chips ----
+function buildChips(){
+  state.bank='all'; state.person='all'; state.search='';
+  document.getElementById('searchInput').value='';
+
+  const bankGroup = document.getElementById('bankFilterGroup');
+  bankGroup.innerHTML = '<span class="fg-label">Banco</span>';
+  const allBankChip = document.createElement('div');
+  allBankChip.className='chip active'; allBankChip.textContent='Todos'; allBankChip.dataset.val='all';
+  bankGroup.appendChild(allBankChip);
+  banks.forEach(b=>{
+    const c=document.createElement('div');
+    c.className='chip'; c.dataset.val=b;
+    c.style.setProperty('--chip-color', BANK_COLORS[b]);
+    c.innerHTML = `<span class="dot"></span>${b}`;
+    bankGroup.appendChild(c);
+  });
+
+  const personGroup = document.getElementById('personFilterGroup');
+  personGroup.innerHTML = '<span class="fg-label">Pessoa</span>';
+  const allPersonChip = document.createElement('div');
+  allPersonChip.className='chip active'; allPersonChip.textContent='Todos'; allPersonChip.dataset.val='all';
+  personGroup.appendChild(allPersonChip);
+  people.forEach(p=>{
+    const c=document.createElement('div');
+    c.className='chip'; c.dataset.val=p; c.textContent=p;
+    personGroup.appendChild(c);
+  });
+
+  bankGroup.querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      bankGroup.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      state.bank = chip.dataset.val;
+      renderAll();
+    });
+  });
+  personGroup.querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      personGroup.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      state.person = chip.dataset.val;
+      renderAll();
+    });
+  });
+}
+
+document.getElementById('searchInput').addEventListener('input', e=>{
+  state.search = e.target.value.trim().toLowerCase();
+  renderAll();
+});
+
+// ---- Filtering ----
+function getFiltered(){
+  return TX.filter(t=>{
+    if(state.bank!=='all' && t.bank!==state.bank) return false;
+    if(state.person!=='all' && t.by!==state.person) return false;
+    if(state.search && !t.description.toLowerCase().includes(state.search)) return false;
+    return true;
+  });
+}
+
+let sortKey='price', sortDir=-1;
+
+// Each panel renders independently and defensively: one failing panel never blocks the rest.
+function safeRender(fn, ...args){
+  try{ fn(...args); }
+  catch(err){ console.error('Falha ao renderizar ' + fn.name + ':', err); }
+}
+
+function renderAll(){
+  const filtered = getFiltered();
+  safeRender(renderKPIs, filtered);
+  safeRender(renderReceipts);
+  safeRender(renderTimeline, filtered);
+  safeRender(renderBankChart, filtered);
+  safeRender(renderPersonChart, filtered);
+  safeRender(renderTopDesc, filtered);
+  safeRender(renderInstallments, filtered);
+  safeRender(renderTable, filtered);
+}
+
+// ---- Grand total (unfiltered, always shows full month) ----
+function renderGrandTotal(){
+  const total = TX.reduce((s,t)=>s+t.price,0);
+  document.getElementById('grandTotal').innerHTML = `<span>R$</span>${fmt(total)}`;
+}
+
+// ---- KPIs ----
+function renderKPIs(filtered){
+  const total = filtered.reduce((s,t)=>s+t.price,0);
+  const byBank = {};
+  filtered.forEach(t=>{byBank[t.bank]=(byBank[t.bank]||0)+t.price;});
+  let maxBank = Object.entries(byBank).sort((a,b)=>b[1]-a[1])[0];
+
+  const byPerson = {};
+  filtered.forEach(t=>{byPerson[t.by]=(byPerson[t.by]||0)+t.price;});
+  let maxPerson = Object.entries(byPerson).sort((a,b)=>b[1]-a[1])[0];
+
+  let futureCommit = 0;
+  filtered.forEach(t=>{
+    const info = instInfo(t.installments);
+    if(info.type==='parcelado' && info.remaining>0){
+      futureCommit += t.price * info.remaining;
+    }
+  });
+
+  let subs = 0, subsCount=0;
+  filtered.forEach(t=>{
+    if(instInfo(t.installments).type==='recorrente'){ subs+=t.price; subsCount++; }
+  });
+
+  const kpis = [
+    {label:'Total (filtro atual)', value:'R$ '+fmt(total), note: filtered.length+' transações', color:'var(--gold)'},
+    {label:'Maior fatura', value: maxBank? maxBank[0]:'—', note: maxBank? 'R$ '+fmt(maxBank[1]) : '', color: maxBank? BANK_COLORS[maxBank[0]]:'var(--ink-faint)'},
+    {label:'Quem mais gastou', value: maxPerson? maxPerson[0]:'—', note: maxPerson? 'R$ '+fmt(maxPerson[1]) : '', color:'var(--green)'},
+    {label:'Parcelas futuras', value:'R$ '+fmt(futureCommit), note:'ainda será cobrado nos próximos meses', color:'var(--red)'},
+  ];
+
+  const row = document.getElementById('kpiRow');
+  row.innerHTML='';
+  kpis.forEach(k=>{
+    const el = document.createElement('div');
+    el.className='kpi';
+    el.style.setProperty('--kpi-accent', k.color);
+    el.innerHTML = `<div class="kpi-label">${k.label}</div><div class="kpi-value">${k.value}</div><div class="kpi-note">${k.note}</div>`;
+    row.appendChild(el);
+  });
+}
+
+// ---- Receipt strips (always show full totals per bank, unaffected by filters — overview) ----
+function renderReceipts(){
+  const row = document.getElementById('receiptsRow');
+  row.innerHTML='';
+  banks.forEach(b=>{
+    const info = RAW[b];
+    const el = document.createElement('div');
+    el.className='receipt';
+    el.style.setProperty('--bank-color', BANK_COLORS[b]);
+    el.innerHTML = `
+      <div class="receipt-bank">${b}</div>
+      <div class="receipt-due">vence ${info.due_date}</div>
+      <div class="receipt-total">R$ ${fmt(info.total)}</div>
+      <div class="receipt-count">${info.entries.length} lançamentos</div>
+    `;
+    row.appendChild(el);
+  });
+}
+
+// ---- Timeline by due date ----
+function renderTimeline(filtered){
+  const groups = {};
+  filtered.forEach(t=>{
+    groups[t.due_date] = groups[t.due_date] || {total:0, banks:new Set()};
+    groups[t.due_date].total += t.price;
+    groups[t.due_date].banks.add(t.bank);
+  });
+  const dates = Object.keys(groups).sort((a,b)=>{
+    const da = parseInt(a.split('/')[0]), db = parseInt(b.split('/')[0]);
+    return da-db;
+  });
+  const row = document.getElementById('timelineRow');
+  row.innerHTML='';
+  if(dates.length===0){
+    row.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;padding:10px;">Nenhuma transação para este filtro.</div>';
+    return;
+  }
+  dates.forEach(d=>{
+    const g = groups[d];
+    const node = document.createElement('div');
+    node.className='tl-node';
+    node.innerHTML = `
+      <div class="tl-line"></div>
+      <div class="tl-dot"></div>
+      <div class="tl-date">${d}</div>
+      <div class="tl-banks">${[...g.banks].join(' · ')}</div>
+      <div class="tl-amount">R$ ${fmt(g.total)}</div>
+    `;
+    row.appendChild(node);
+  });
+}
+
+// ---- Bank chart (pure SVG, no external library) ----
+function renderBankChart(filtered){
+  const box = document.getElementById('bankChartBox');
+  const byBank = {};
+  banks.forEach(b=>byBank[b]=0);
+  filtered.forEach(t=>{byBank[t.bank]=(byBank[t.bank]||0)+t.price;});
+  const labels = banks.filter(b=>byBank[b]>0 || state.bank==='all');
+
+  if(labels.length===0){
+    box.innerHTML = '<div class="chart-empty">Nenhum gasto para este filtro.</div>';
+    return;
+  }
+
+  const dataVals = labels.map(b=>byBank[b]);
+  const max = Math.max(...dataVals, 1);
+
+  const W = 560, H = 260;
+  const padLeft = 10, padRight = 10, padTop = 16, padBottom = 34;
+  const plotW = W - padLeft - padRight;
+  const plotH = H - padTop - padBottom;
+  const n = labels.length;
+  const gap = 18;
+  const barW = Math.min(60, (plotW - gap*(n-1)) / n);
+  const totalBarsW = barW*n + gap*(n-1);
+  const startX = padLeft + (plotW-totalBarsW)/2;
+
+  let bars = '';
+  labels.forEach((b,i)=>{
+    const val = dataVals[i];
+    const h = max>0 ? (val/max) * plotH : 0;
+    const x = startX + i*(barW+gap);
+    const y = padTop + (plotH-h);
+    const color = BANK_COLORS[b] || '#9298a3';
+    bars += `
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h,1).toFixed(1)}" rx="6" fill="${color}"></rect>
+      <text class="svg-bar-value" x="${(x+barW/2).toFixed(1)}" y="${(y-6).toFixed(1)}" text-anchor="middle">R$ ${fmt(val)}</text>
+      <text class="svg-bar-label" x="${(x+barW/2).toFixed(1)}" y="${(padTop+plotH+18).toFixed(1)}" text-anchor="middle">${b}</text>
+    `;
+  });
+
+  box.innerHTML = `<svg class="svg-bar-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${bars}</svg>`;
+}
+
+// ---- Person chart (pure CSS conic-gradient donut, no external library) ----
+function renderPersonChart(filtered){
+  const box = document.getElementById('personChartBox');
+  const byPerson = {};
+  people.forEach(p=>byPerson[p]=0);
+  filtered.forEach(t=>{byPerson[t.by]=(byPerson[t.by]||0)+t.price;});
+  const labels = people.filter(p=>byPerson[p]>0 || state.person==='all');
+
+  if(labels.length===0){
+    box.innerHTML = '<div class="chart-empty">Nenhum gasto para este filtro.</div>';
+    return;
+  }
+
+  const dataVals = labels.map(p=>byPerson[p]);
+  const total = dataVals.reduce((s,v)=>s+v,0);
+  const palette = ['#cfa227','#3fb68b','#e2574c','#00b1ea','#9b1fe0','#ff7a1a'];
+
+  let acc = 0;
+  const segments = labels.map((p,i)=>{
+    const val = dataVals[i];
+    const pct = total>0 ? (val/total*100) : 0;
+    const start = acc;
+    acc += pct;
+    return `${palette[i%palette.length]} ${start.toFixed(2)}% ${acc.toFixed(2)}%`;
+  }).join(', ');
+
+  const gradient = total>0 ? `conic-gradient(${segments})` : 'var(--surface-2)';
+
+  let legend = '';
+  labels.forEach((p,i)=>{
+    legend += `
+      <div class="donut-legend-item">
+        <span class="sw" style="background:${palette[i%palette.length]}"></span>
+        ${p} <span class="lg-val">R$ ${fmt(dataVals[i])}</span>
+      </div>`;
+  });
+
+  box.innerHTML = `
+    <div class="donut-wrap">
+      <div class="donut" style="background:${gradient}">
+        <div class="donut-center">
+          <div class="dc-label">Total</div>
+          <div class="dc-value">R$ ${fmt(total)}</div>
+        </div>
+      </div>
+      <div class="donut-legend">${legend}</div>
+    </div>
+  `;
+}
+
+// ---- Top descriptions ----
+function renderTopDesc(filtered){
+  const byDesc = {};
+  filtered.forEach(t=>{
+    const key = t.description.trim();
+    byDesc[key] = (byDesc[key]||0) + t.price;
+  });
+  const sorted = Object.entries(byDesc).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max = sorted.length? sorted[0][1] : 1;
+  const box = document.getElementById('topDescBox');
+  box.innerHTML='';
+  if(sorted.length===0){
+    box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;">Nenhum gasto para este filtro.</div>';
+    return;
+  }
+  sorted.forEach(([desc,val])=>{
+    const row = document.createElement('div');
+    row.className='bar-row';
+    const pct = (val/max*100).toFixed(1);
+    row.innerHTML = `
+      <div class="bar-label" title="${desc}">${desc}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="bar-value">R$ ${fmt(val)}</div>
+    `;
+    box.appendChild(row);
+  });
+}
+
+// ---- Installments (open / future commitments) ----
+function renderInstallments(filtered){
+  const box = document.getElementById('installmentBox');
+  box.innerHTML='';
+  const items = filtered.map(t=>({...t, info:instInfo(t.installments)}))
+    .filter(t=>t.info.type==='parcelado' && t.info.remaining>0)
+    .sort((a,b)=> (b.price*b.info.remaining) - (a.price*a.info.remaining));
+
+  if(items.length===0){
+    box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;">Nenhuma parcela em aberto para este filtro.</div>';
+    return;
+  }
+  items.forEach(t=>{
+    const el = document.createElement('div');
+    el.className='inst-item';
+    const futureVal = t.price * t.info.remaining;
+    el.innerHTML = `
+      <div class="inst-badge">${t.installments}</div>
+      <div class="inst-desc">${t.description}<span class="who">${t.by} · ${t.bank}</span></div>
+      <div class="inst-remaining">+${t.info.remaining}x de R$ ${fmt(t.price)}</div>
+      <div class="inst-future">R$ ${fmt(futureVal)}</div>
+    `;
+    box.appendChild(el);
+  });
+}
+
+// ---- Table ----
+function renderTable(filtered){
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML='';
+
+  const rows = [...filtered].sort((a,b)=>{
+    let va=a[sortKey], vb=b[sortKey];
+    if(sortKey==='price'){ return (va-vb)*sortDir; }
+    va=(va||'').toString().toLowerCase(); vb=(vb||'').toString().toLowerCase();
+    return va.localeCompare(vb)*sortDir;
+  });
+
+  if(rows.length===0){
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">Nenhuma transação encontrada para os filtros selecionados.</td></tr>';
+    return;
+  }
+
+  rows.forEach(t=>{
+    const info = instInfo(t.installments);
+    let tagHtml = '';
+    if(info.type==='parcelado') tagHtml = `<span class="tag-chip tag-parcelado">${t.installments}</span>`;
+    else if(info.type==='recorrente') tagHtml = `<span class="tag-chip tag-recorrente">assinatura</span>`;
+    else tagHtml = `<span class="tag-chip tag-avista">à vista</span>`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><div class="bank-tag" style="--tag-color:${BANK_COLORS[t.bank]}"><span class="dot"></span>${t.bank}</div></td>
+      <td>${t.by}</td>
+      <td>${t.description}</td>
+      <td>${tagHtml}</td>
+      <td class="price-cell">R$ ${fmt(t.price)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.querySelectorAll('thead th').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.key;
+    if(sortKey===key) sortDir *= -1; else { sortKey = key; sortDir = key==='price'? -1 : 1; }
+    document.querySelectorAll('thead th').forEach(h=>h.classList.remove('sorted'));
+    th.classList.add('sorted');
+    renderTable(getFiltered());
+  });
+});
+
+// ---- PDF export (real downloadable PDF, grouped by Banco within the selected Pessoa filter) ----
+function generatePDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+
+  const filtered = getFiltered();
+  const personLabel = state.person==='all' ? 'Todas as pessoas' : state.person;
+  const bankLabel = state.bank==='all' ? 'Todos os bancos' : state.bank;
+  const total = filtered.reduce((s,t)=>s+t.price,0);
+  const today = new Date().toLocaleDateString('pt-BR');
+
+  // Header
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(16);
+  doc.setTextColor(20,22,27);
+  doc.text('Moneytoring — Gastos de Agosto', 14, 18);
+
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(10);
+  doc.setTextColor(90,90,90);
+  doc.text(`Pessoa: ${personLabel}   ·   Banco: ${bankLabel}${state.search? '   ·   busca: "'+state.search+'"' : ''}`, 14, 25);
+  doc.text(`Gerado em ${today}`, 14, 30);
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(13);
+  doc.setTextColor(20,22,27);
+  doc.text(`Total: R$ ${fmt(total)}`, 196, 25, {align:'right'});
+
+  let cursorY = 38;
+
+  // Group rows by bank
+  const byBank = {};
+  filtered.forEach(t=>{
+    byBank[t.bank] = byBank[t.bank] || [];
+    byBank[t.bank].push(t);
+  });
+  const bankNames = Object.keys(byBank).sort((a,b)=>{
+    const totalA = byBank[a].reduce((s,t)=>s+t.price,0);
+    const totalB = byBank[b].reduce((s,t)=>s+t.price,0);
+    return totalB - totalA;
+  });
+
+  if(bankNames.length===0){
+    doc.setFont('helvetica','italic');
+    doc.setFontSize(11);
+    doc.text('Nenhuma transação encontrada para este filtro.', 14, cursorY + 6);
+  }
+
+  bankNames.forEach(bank=>{
+    const rows = byBank[bank].sort((a,b)=>b.price-a.price);
+    const bankTotal = rows.reduce((s,t)=>s+t.price,0);
+    const dueDate = (RAW[bank] && RAW[bank].due_date) ? RAW[bank].due_date : '';
+
+    // Bank section title
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(20,22,27);
+    doc.text(bank, 14, cursorY);
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(10);
+    doc.text(`R$ ${fmt(bankTotal)}`, 196, cursorY, {align:'right'});
+    cursorY += 5;
+
+    if(dueDate){
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(9);
+      doc.setTextColor(120,120,120);
+      doc.text(`Vencimento: ${dueDate}`, 14, cursorY);
+      doc.setTextColor(20,22,27);
+      cursorY += 4;
+    }
+
+    const body = rows.map(t=>{
+      const info = instInfo(t.installments);
+      let tag = 'à vista';
+      if(info.type==='parcelado') tag = t.installments;
+      else if(info.type==='recorrente') tag = 'assinatura';
+      return [t.by, t.description, tag, 'R$ ' + fmt(t.price)];
+    });
+
+    doc.autoTable({
+      startY: cursorY,
+      head: [['Por','Descrição','Tipo','Valor']],
+      body: body,
+      theme:'plain',
+      styles:{ font:'helvetica', fontSize:9.5, cellPadding:2, textColor:[30,30,30] },
+      headStyles:{ fillColor:[240,240,238], textColor:[40,40,40], fontStyle:'bold', lineWidth:0.2, lineColor:[20,22,27] },
+      columnStyles:{ 3:{halign:'right', fontStyle:'bold'} },
+      margin:{left:14, right:14},
+      didDrawPage:(data)=>{ cursorY = data.cursor.y; }
+    });
+
+    cursorY = doc.lastAutoTable.finalY + 10;
+    if(cursorY > 270){ doc.addPage(); cursorY = 20; }
+  });
+
+  // Grand total footer
+  if(bankNames.length>0){
+    doc.setDrawColor(20,22,27);
+    doc.setLineWidth(0.4);
+    doc.line(14, cursorY - 4, 196, cursorY - 4);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(12);
+    doc.text('Total geral', 14, cursorY + 2);
+    doc.text(`R$ ${fmt(total)}`, 196, cursorY + 2, {align:'right'});
+  }
+
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(8);
+  doc.setTextColor(140,140,140);
+  doc.text('Moneytoring · consolidado de faturas de cartão de crédito · valores em reais (R$)', 105, 290, {align:'center'});
+
+  const safePerson = personLabel.replace(/\s+/g,'_');
+  doc.save(`Moneytoring_${safePerson}_Agosto.pdf`);
+}
+
+document.getElementById('pdfBtn').addEventListener('click', ()=>{
+  try{
+    if(!window.jspdf){ throw new Error('lib-not-loaded'); }
+    generatePDF();
+  }catch(err){
+    console.error('Falha ao gerar PDF:', err);
+    showStatus('uploadStatus', 'Não foi possível gerar o PDF automaticamente aqui. Peça o PDF pelo chat que eu gero na hora.', 'err');
+  }
+});
+
+// ---- xlsx upload: update the whole dashboard in-browser from a new spreadsheet ----
+const PT_MONTHS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const IGNORED_SHEETS = new Set(['@','#']);
+
+function showStatus(elId, msg, kind){
+  const el = document.getElementById(elId);
+  el.textContent = msg;
+  el.className = kind; // 'ok' or 'err'
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>{ el.style.display='none'; }, 6000);
+}
+
+function parsePriceCell(v){
+  if(v===null || v===undefined || v==='') return null;
+  if(typeof v==='number') return v;
+  const m = String(v).match(/-?[\d.,]+/);
+  if(!m) return null;
+  return parseFloat(m[0].replace(/\./g,'').replace(',', '.'));
+}
+
+const PT_MONTHS_FULL = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function formatDueDate(cell){
+  if(cell && typeof cell === 'object' && typeof cell.getMonth === 'function'){
+    return `${String(cell.getDate()).padStart(2,'0')}/${PT_MONTHS[cell.getMonth()]}`;
+  }
+  return cell ? String(cell).trim() : '';
+}
+
+function parseWorkbookToRaw(workbook){
+  const result = {};
+  workbook.SheetNames.forEach(name=>{
+    if(IGNORED_SHEETS.has(name)) return;
+    const ws = workbook.Sheets[name];
+    const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+    if(!rows.length) return;
+
+    const due_date = formatDueDate(rows[0][0]);
+    let entries = [];
+    let total = 0;
+    let started = false;
+
+    for(let i=1;i<rows.length;i++){
+      const row = rows[i] || [];
+      const installments = row[0], by = row[1], desc = row[2], price = row[3];
+
+      if(String(installments).trim() === 'INSTALLMENTS'){ started = true; continue; }
+      if(!started) continue;
+      if(installments && String(installments).trim().toLowerCase()==='total'){
+        total = parsePriceCell(price) || 0;
+        continue;
+      }
+      if(!installments && !by && !desc && (price===null || price===undefined)) continue;
+
+      entries.push({
+        installments: installments ? String(installments).trim() : '',
+        by: by ? String(by).trim() : '',
+        description: desc ? String(desc).trim() : '',
+        price: parsePriceCell(price)
+      });
+    }
+
+    result[name] = { due_date, total, entries };
+  });
+  return result;
+}
+
+function updateHeader(){
+  const monthAbbrevs = Object.values(RAW).map(b=>b.due_date.split('/')[1]).filter(Boolean);
+  const mostCommon = monthAbbrevs.sort((a,b)=>
+    monthAbbrevs.filter(v=>v===a).length - monthAbbrevs.filter(v=>v===b).length
+  ).pop();
+  const monthIdx = PT_MONTHS.indexOf(mostCommon);
+  const monthLabel = monthIdx>=0 ? PT_MONTHS_FULL[monthIdx] : 'Fatura';
+  document.getElementById('mainTitle').textContent = `${monthLabel} — ${banks.length} cartão(ões)`;
+  document.getElementById('mainSub').textContent = banks.join(' · ');
+}
+
+function handleWorkbookFile(file, statusElId){
+  if(typeof XLSX === 'undefined'){
+    showStatus(statusElId, 'A biblioteca de leitura de planilhas não carregou. Tente recarregar a página.', 'err');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const data = new Uint8Array(ev.target.result);
+      const workbook = XLSX.read(data, {type:'array', cellDates:true});
+      const newRaw = parseWorkbookToRaw(workbook);
+
+      if(Object.keys(newRaw).length === 0){
+        throw new Error('Nenhuma aba de banco encontrada na planilha.');
+      }
+
+      RAW = newRaw;
+      rebuildFromRaw();
+      buildChips();
+      updateHeader();
+      renderGrandTotal();
+      renderAll();
+
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('mainContent').style.display = 'block';
+
+      showStatus('uploadStatus', `Planilha "${file.name}" carregada com sucesso — ${banks.length} banco(s), ${TX.length} lançamento(s).`, 'ok');
+    }catch(err){
+      console.error('Falha ao processar xlsx:', err);
+      showStatus(statusElId, 'Não foi possível ler essa planilha. Confira se o formato das abas segue o padrão esperado.', 'err');
+    }
+  };
+  reader.onerror = ()=>{
+    showStatus(statusElId, 'Falha ao ler o arquivo selecionado.', 'err');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('xlsxInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  handleWorkbookFile(file, 'uploadStatus');
+  e.target.value = '';
+});
+
+document.getElementById('xlsxInputEmpty').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  handleWorkbookFile(file, 'uploadStatusEmpty');
+  e.target.value = '';
+});
+
+// ---- Init: start completely empty until a spreadsheet is uploaded ----
+RAW = {};
+rebuildFromRaw();
+</script>
+</body>
+</html>
